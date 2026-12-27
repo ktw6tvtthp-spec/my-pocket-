@@ -49,6 +49,7 @@ const T={income:'Income',expense:'Expense',save:'Move to savings',unsave:'Take f
 const INC=['Home','Salary','Opening balance','Other income'],EXP=['Food','Transport','Boarding & bills','Phone & data','Education','Clothes','Health','Entertainment','Other'];
 let S={tx:[],budget:{},goal:0},edit=null,q='',month=day().slice(0,7);
 try{S=Object.assign(S,JSON.parse(localStorage.getItem(KEY))||{})}catch(e){}
+for(const t of S.tx){if(t.c)t.c=t.c.replace(/&amp;/g,'&');if(t.s)t.s=t.s.replace(/&amp;/g,'&')}
 function day(){const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){alertMsg('This browser could not save your data. Copy a backup from the Data tab.')}};
 const fmt=n=>'Rs. '+n.toLocaleString('en-LK',{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -61,6 +62,7 @@ if(x.t=='save'){add(-a);r.sav+=a}if(x.t=='unsave'){add(a);r.sav-=a}
 if(x.t=='lend'){add(-a);p(r.owed,a)}if(x.t=='repay'){add(a);p(r.owed,-a)}
 if(x.t=='borrow'){add(a);p(r.owe,a)}if(x.t=='payback'){add(-a);p(r.owe,-a)}
 if(x.t=='transfer'){add(-a);r[x.w=='Cash'?'Bank':'Cash']+=a}}
+for(const n in r.owe){const m=Math.min(r.owe[n],r.owed[n]||0);if(m>0){r.owe[n]=Math.round((r.owe[n]-m)*100)/100;r.owed[n]=Math.round((r.owed[n]-m)*100)/100}}
 return r}
 const sum=o=>Object.values(o).reduce((a,b)=>a+b,0);
 const inMonth=(t,c)=>S.tx.filter(x=>x.t==t&&x.d.startsWith(month)&&(!c||x.c==c)).reduce((a,x)=>a+ +x.a,0);
@@ -94,6 +96,10 @@ if(x.w=='Card'&&x.a-before.Card>card().limit)return alertMsg('That goes over you
 if(t=='repay'&&x.a>(before.owed[x.p]||0))return alertMsg(`${x.p} owes you only ${fmt(before.owed[x.p]||0)}.`);
 if(t=='payback'&&x.a>(before.owe[x.p]||0))return alertMsg(`You owe ${x.p} only ${fmt(before.owe[x.p]||0)}.`);
 if(t=='unsave'&&x.a>before.sav)return alertMsg(`Your savings hold only ${fmt(before.sav)}.`);
+if(x.d>day())return alertMsg('The date cannot be in the future.');
+const now=calc(),next=calc(S.tx.filter(y=>y.id!=x.id).concat(x)),worse=(n,o)=>n<-0.005&&n<(o||0);
+for(const w of ['Cash','Bank'])if(worse(next[w],now[w]))return alertMsg(`Not enough money in ${w}. Check the wallet or add your opening balance.`);
+if(worse(next.sav,now.sav)||worse(-next.Card,-now.Card)||['owed','owe'].some(k=>Object.keys(next[k]).some(n=>worse(next[k][n],now[k][n]))))return alertMsg('This change would not match the later repayments or savings.');
 S.tx=S.tx.filter(y=>y.id!=x.id).concat(x);edit=null;save();render();alertMsg('Entry saved.')}
 function rows(){const list=S.tx.filter(x=>x.d.startsWith(month)&&[T[x.t],x.c,x.p,x.n].join(' ').toLowerCase().includes(q.toLowerCase())).sort((a,b)=>b.d.localeCompare(a.d)||b.id-a.id);
 return list.map(x=>{const plus=['income','unsave','repay','borrow'].includes(x.t);
@@ -126,8 +132,8 @@ if(a=='del'&&armed(b)){const left=calc(S.tx.filter(y=>y!=x));if(left.sav<0||left
 if(a=='json')$('box').value=JSON.stringify(S);
 if(a=='csv')$('box').value=['Date,Type,Category,Person,Wallet,Amount,Note',...S.tx.map(t=>[t.d,T[t.t],t.s?t.c+' / '+t.s:t.c,t.p,t.w,t.a,t.n].map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(','))].join('\n');
 if(a=='copy'){$('box').select();navigator.clipboard?.writeText($('box').value).then(()=>(($('box').value[0]=='{')&&(S.backup=day(),save()),alertMsg('Copied.')),()=>alertMsg('Press and hold the text to copy it.'))}
-if(a=='restore'&&armed(b)){try{const d=JSON.parse($('box').value);if(!Array.isArray(d.tx)||!d.tx.every(t=>T[t.t]&&t.a>0&&typeof t.d=='string'&&['Cash','Bank','Card','Friend'].includes(t.w)))throw 0;
-S={tx:d.tx.map(t=>({...t,id:+t.id,a:+t.a,d:esc(t.d),c:t.c&&esc(t.c),s:t.s&&esc(t.s)})),card:{limit:+d.card?.limit||1e5,bill:+d.card?.bill||0,due:+d.card?.due||0},jobs:(d.jobs||[]).map(j=>({id:+j.id,a:+j.a,d:esc(j.d),place:String(j.place)})),budget:d.budget||{},goal:+d.goal||0};save();render();alertMsg('Backup restored.')}catch(err){alertMsg('That text is not a backup from this app. Paste the whole backup.')}}
+if(a=='restore'&&armed(b)){try{const d=JSON.parse($('box').value);if(!Array.isArray(d.tx)||!d.tx.every(t=>T[t.t]&&t.a>0&&/^\d{4}-\d\d-\d\d$/.test(t.d)&&['Cash','Bank','Card','Friend'].includes(t.w)))throw 0;
+S={tx:d.tx.map(t=>({...t,id:+t.id,a:+t.a,d:t.d,c:t.c,s:t.s})),card:{limit:+d.card?.limit||1e5,bill:+d.card?.bill||0,due:+d.card?.due||0},jobs:(d.jobs||[]).map(j=>({id:+j.id,a:+j.a,d:esc(j.d),place:String(j.place)})),budget:d.budget||{},goal:+d.goal||0};save();render();alertMsg('Backup restored.')}catch(err){alertMsg('That text is not a backup from this app. Paste the whole backup.')}}
 if(a=='demo'){if(S.tx.length){b.textContent='Erase your entries first';return}const d=day();
 S.tx=[['income',25000,'Home'],['income',18000,'Salary'],['income',3500,'Other income'],['expense',4200,'Food'],['expense',1500,'Transport'],['save',5000],['lend',2000,null,'Kasun']].map((v,i)=>({id:i+1,t:v[0],a:v[1],c:v[2],p:v[3],d,w:'Cash',n:'sample'}));S.budget={Food:8000};S.goal=50000;save();location.hash='home'}
 if(a=='clear'&&armed(b)){S={tx:[],budget:{},goal:0};save();render()}});
@@ -143,10 +149,11 @@ function pie(list){list=list.filter(v=>v[1]>0);const all=list.reduce((a,v)=>a+v[
 return `<div class="pie"><svg viewBox="0 0 64 64" aria-hidden="true">${list.map((v,i)=>{const p=v[1]/all*100,h=`<circle cx="32" cy="32" r="15.915" fill="none" stroke="${COL[i%9]}" stroke-width="31.83" stroke-dasharray="${p} ${100-p}" stroke-dashoffset="${-o}"/>`;o+=p;return h}).join('')}</svg><div>${list.map((v,i)=>`<div><span style="color:${COL[i%9]}">●</span> ${v[0]}: ${fmt(v[1])} (${Math.round(v[1]/all*100)}%)</div>`).join('')}</div></div>`}
 function due(){const c=card();if(!c.bill||!c.due)return null;const t=dt(day()),on=(y,m,n)=>new Date(y,m,Math.min(n,new Date(y,m+1,0).getDate()));
 let b=on(t.getFullYear(),t.getMonth(),c.bill);if(b>t)b=on(t.getFullYear(),t.getMonth()-1,c.bill);
-let d=on(b.getFullYear(),b.getMonth(),c.due);if(d<=b)d=on(b.getFullYear(),b.getMonth()+1,c.due);
-return{d:iso(d),left:Math.round((d-t)/864e5),amt:Math.max(0,total(x=>x.t=='expense'&&x.w=='Card'&&x.d<=iso(b))-total(x=>x.t=='cardpay'))}}
+const dueOf=b=>{let d=on(b.getFullYear(),b.getMonth(),c.due);return d<=b?on(b.getFullYear(),b.getMonth()+1,c.due):d},owing=b=>Math.max(0,total(x=>x.t=='expense'&&x.w=='Card'&&x.d<=iso(b))-total(x=>x.t=='cardpay'));
+const old=on(b.getFullYear(),b.getMonth()-1,c.bill),d=dueOf(owing(old)>0?old:b);
+return{d:iso(d),left:Math.round((d-t)/864e5),amt:owing(b)}}
 views.home=()=>{const t=dt(day()),mon=new Date(t);mon.setDate(t.getDate()-(t.getDay()+6)%7);
-const r=calc(),u=due(),days=new Date(t.getFullYear(),t.getMonth()+1,0).getDate()-t.getDate()+1,safe=Math.max(0,(r.Cash+r.Bank-(u?u.amt:0)-sum(r.owe))/days);
+const r=calc(),u=due(),days=new Date(t.getFullYear(),t.getMonth()+1,0).getDate()-t.getDate()+1,safe=Math.max(0,(r.Cash+r.Bank+r.Card-sum(r.owe))/days);
 const prev=iso(new Date(+month.slice(0,4),+month.slice(5)-2,15)).slice(0,7),was=c=>total(x=>x.t=='expense'&&x.c==c&&x.d.startsWith(prev));
 return `<section><small>Spent today</small><div class="big">${fmt(spent(day()))}</div><p>This week ${fmt(spent(iso(mon)))} · This month ${fmt(spent(day().slice(0,8)+'01'))}</p><p><b class="in">Safe to spend per day: ${fmt(safe)}</b></p></section>`+formHTML()+
 `<section><h2>Spending by category</h2>${monthPick()}${pie(EXP.map(c=>[c,inMonth('expense',c)]))}
