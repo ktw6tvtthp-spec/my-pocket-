@@ -37,6 +37,7 @@ nav a{text-align:center;font-size:11px;padding:4px 6px;border-radius:10px}nav a 
 summary{cursor:pointer;padding:8px 0}.ban{padding:12px;border-radius:10px;background:var(--gold);color:#221a00;margin-bottom:8px}.ban.red{background:#b4332a;color:#fff;animation:pulse 1.6s infinite}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 [hidden]{display:none!important}
+.head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px}.head h2{margin:0;white-space:nowrap}.head input{-webkit-appearance:none;width:auto;min-width:9.2em;min-height:36px;padding:5px 12px;border-radius:18px;text-align:center;font-size:14px}
 </style></head><body><main>
 <div id="banner"></div>
 <div class="cover"><small>Money in hand (cash + bank)</small><div class="big" id="total"></div><div class="grid" id="stats"></div></div>
@@ -69,8 +70,7 @@ const inMonth=(t,c)=>S.tx.filter(x=>x.t==t&&x.d.startsWith(month)&&(!c||x.c==c))
 const bar=(v,max,over)=>`<div class="bar"><i class="${over?'over':''}" style="width:${max?Math.min(100,v/max*100):0}%"></i></div>`;
 const opts=(a,s)=>a.map(v=>`<option ${v==s?'selected':''}>${v}</option>`).join('');
 function formHTML(){const x=edit||{t:'expense',d:day(),w:'Cash'};
-return `<section><h2>${x.id?'Edit entry':'Add an entry'}</h2><div class="grid">
-<label>Date<input id="d" type="date" value="${x.d}"></label>
+return `<section><div class="head"><h2>${x.id?'Edit entry':'Add an entry'}</h2><input id="d" type="date" aria-label="Date" value="${x.d}"></div><div class="grid">
 <label>Type<select id="t">${Object.entries(T).map(([k,v])=>`<option value="${k}" ${k==x.t?'selected':''}>${v}</option>`).join('')}</select></label>
 <label>Amount (Rs.)<input id="a" type="number" inputmode="decimal" min="0" step="0.01" value="${x.a||''}"></label>
 <label><span id="wl">Wallet</span><select id="w">${opts(['Cash','Bank'],x.w)}</select></label>
