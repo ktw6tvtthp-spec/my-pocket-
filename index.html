@@ -70,12 +70,12 @@ const bar=(v,max,over)=>`<div class="bar"><i class="${over?'over':''}" style="wi
 const opts=(a,s)=>a.map(v=>`<option ${v==s?'selected':''}>${v}</option>`).join('');
 function formHTML(){const x=edit||{t:'expense',d:day(),w:'Cash'};
 return `<section><h2>${x.id?'Edit entry':'Add an entry'}</h2><div class="grid">
-<label>Type<select id="t">${Object.entries(T).map(([k,v])=>`<option value="${k}" ${k==x.t?'selected':''}>${v}</option>`).join('')}</select></label>
-<label>Amount (Rs.)<input id="a" type="number" min="0" step="0.01" value="${x.a||''}"></label>
 <label>Date<input id="d" type="date" value="${x.d}"></label>
-<label id="sl">Sub-category<select id="s"></select></label>
+<label>Type<select id="t">${Object.entries(T).map(([k,v])=>`<option value="${k}" ${k==x.t?'selected':''}>${v}</option>`).join('')}</select></label>
+<label>Amount (Rs.)<input id="a" type="number" inputmode="decimal" min="0" step="0.01" value="${x.a||''}"></label>
 <label><span id="wl">Wallet</span><select id="w">${opts(['Cash','Bank'],x.w)}</select></label>
 <label id="cl">Category<select id="c"></select></label>
+<label id="sl">Sub-category<select id="s"></select></label>
 <label id="pl">Person’s name<input id="p" list="names" value="${esc(x.p)}"></label>
 <label>Note<input id="n" value="${esc(x.n)}" placeholder="e.g. lunch with friends"></label></div>
 <datalist id="names">${[...new Set(S.tx.map(t=>t.p).filter(Boolean))].map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
@@ -113,8 +113,8 @@ return formHTML()+`<section><h2>Monthly summary</h2>${monthPick()}<p><b class="i
 history(){return `<section><h2>History</h2>${monthPick()}<label>Search<input id="q" value="${esc(q)}" placeholder="Name, category or note"></label><div id="list">${rows()}</div></section>`},
 friends(){const r=calc(),part=(o,title,none)=>`<section><h2>${title}</h2>${Object.entries(o).filter(v=>v[1]).map(([n,v])=>`<div class="row"><b>${esc(n)}</b><span>${fmt(v)}</span></div>`).join('')||`<p>${none}</p>`}</section>`;
 return part(r.owed,'Friends who owe me','Nobody owes you money.')+part(r.owe,'People I owe','You have no debts.')},
-plan(){const s=calc().sav;return `<section><h2>Savings goal</h2><label>Goal (Rs.)<input type="number" id="goal" value="${S.goal||''}"></label><p>${fmt(s)} saved${S.goal?` of ${fmt(S.goal)}`:''}</p>${bar(s,S.goal)}</section>
-<section><h2>Monthly budgets</h2>${monthPick()}${EXP.map(c=>{const b=S.budget[c]||0,v=inMonth('expense',c);return `<div class="row" style="display:block"><label>${c}<input type="number" data-b="${c}" value="${b||''}" placeholder="No limit"></label><small class="${b&&v>b?'out':''}">${fmt(v)} spent${b?v>b?`, ${fmt(v-b)} over budget`:`, ${fmt(b-v)} left`:''}</small>${b?bar(v,b,v>b):''}</div>`}).join('')}</section>`},
+plan(){const s=calc().sav;return `<section><h2>Savings goal</h2><label>Goal (Rs.)<input type="number" inputmode="decimal" id="goal" value="${S.goal||''}"></label><p>${fmt(s)} saved${S.goal?` of ${fmt(S.goal)}`:''}</p>${bar(s,S.goal)}</section>
+<section><h2>Monthly budgets</h2>${monthPick()}${EXP.map(c=>{const b=S.budget[c]||0,v=inMonth('expense',c);return `<div class="row" style="display:block"><label>${c}<input type="number" inputmode="decimal" data-b="${c}" value="${b||''}" placeholder="No limit"></label><small class="${b&&v>b?'out':''}">${fmt(v)} spent${b?v>b?`, ${fmt(v-b)} over budget`:`, ${fmt(b-v)} left`:''}</small>${b?bar(v,b,v>b):''}</div>`}).join('')}</section>`},
 data(){return `<section><h2>Backup and export</h2><p>Your data stays in this browser only. Copy a backup now and then.</p><p><button data-act="json">Show backup</button> <button data-act="csv">Show as CSV (for Excel)</button></p><textarea id="box" rows="7" aria-label="Backup text"></textarea><p><button data-act="copy">Copy text</button> <button class="alt" data-act="restore">Restore from this text</button></p><p id="msg" role="status"></p></section>
 <section><h2>Try it out</h2><p><button data-act="demo">Load sample data</button> <button class="alt" data-act="clear">Erase everything</button></p></section>`}};
 const names={home:'Home',history:'History',friends:'Friends & debts',plan:'Budgets & goals',data:'Data'};
@@ -163,7 +163,7 @@ ${Object.keys(SUB).filter(c=>inMonth('expense',c)).map(c=>`<details><summary>${c
 const jobs=()=>S.jobs||[],paid=j=>S.tx.some(x=>x.job==j.id);
 views.card=()=>{const c=card(),used=-calc().Card,u=due();return `<section><h2>Credit card</h2><p>Used ${fmt(used)} of ${fmt(c.limit)} · ${fmt(c.limit-used)} left</p>${bar(used,c.limit,used>c.limit*.8)}
 ${u?`<p>Bill to pay: <b>${fmt(u.amt)}</b> · due ${u.d}</p><p><button data-x="pay">Pay now</button> <button class="alt" data-x="ics">Add to calendar</button></p>`:'<p>Enter your bill day and due day below.</p>'}</section>
-<section><h2>Card settings</h2><div class="grid"><label>Limit (Rs.)<input type="number" id="kl" value="${c.limit}"></label><label>Bill day (1–31)<input type="number" id="kb" value="${c.bill||''}"></label><label>Due day (1–31)<input type="number" id="kd" value="${c.due||''}"></label></div><p><button data-x="kset">Save card</button></p></section>`};
+<section><h2>Card settings</h2><div class="grid"><label>Limit (Rs.)<input type="number" inputmode="decimal" id="kl" value="${c.limit}"></label><label>Bill day (1–31)<input type="number" inputmode="numeric" id="kb" value="${c.bill||''}"></label><label>Due day (1–31)<input type="number" inputmode="numeric" id="kd" value="${c.due||''}"></label></div><p><button data-x="kset">Save card</button></p></section>`};
 Object.entries({home:['🏠','Home'],history:['📜','History'],friends:['🤝','Friends'],plan:['🎯','Budget'],card:['💳','Card'],data:['💾','Data']}).forEach(([k,v])=>names[k]=`<b>${v[0]}</b>${v[1]}`);
 const base=render;let last;render=()=>{base();const h=location.hash,u=due(),v=$('view');
 if(h!=last){v.classList.remove('anim');void v.offsetWidth;v.classList.add('anim');last=h}
