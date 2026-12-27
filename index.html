@@ -46,7 +46,7 @@ summary{cursor:pointer;padding:8px 0}.ban{padding:12px;border-radius:10px;backgr
 <script>
 const $=i=>document.getElementById(i),KEY='passbook1';
 const T={income:'Income',expense:'Expense',save:'Move to savings',unsave:'Take from savings',lend:'Lend to a friend',repay:'Friend paid me back',borrow:'Borrow from someone',payback:'Pay back my debt',transfer:'Cash ↔ Bank transfer',cardpay:'Pay credit card'};
-const INC=['Home','Salary','Serving','Opening balance','Other income'],EXP=['Food','Transport','Boarding & bills','Phone & data','Education','Clothes','Health','Entertainment','Other'];
+const INC=['Home','Salary','Opening balance','Other income'],EXP=['Food','Transport','Boarding & bills','Phone & data','Education','Clothes','Health','Entertainment','Other'];
 let S={tx:[],budget:{},goal:0},edit=null,q='',month=day().slice(0,7);
 try{S=Object.assign(S,JSON.parse(localStorage.getItem(KEY))||{})}catch(e){}
 function day(){const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)}
@@ -56,7 +56,7 @@ const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 function alertMsg(m){const e=$('msg');if(e)e.textContent=m}
 function calc(list=S.tx){const r={Cash:0,Bank:0,Card:0,sav:0,owed:{},owe:{}};
 for(const x of list){const a=+x.a,add=v=>r[x.w]+=v,p=(o,v)=>o[x.p]=Math.round(((o[x.p]||0)+v)*100)/100;
-if(x.t=='income')add(a);if(x.t=='expense')add(-a);if(x.t=='cardpay'){add(-a);r.Card+=a}
+if(x.t=='income')add(a);if(x.t=='expense'){if(x.w=='Friend')p(r.owe,a);else add(-a)}if(x.t=='cardpay'){add(-a);r.Card+=a}
 if(x.t=='save'){add(-a);r.sav+=a}if(x.t=='unsave'){add(a);r.sav-=a}
 if(x.t=='lend'){add(-a);p(r.owed,a)}if(x.t=='repay'){add(a);p(r.owed,-a)}
 if(x.t=='borrow'){add(a);p(r.owe,a)}if(x.t=='payback'){add(-a);p(r.owe,-a)}
@@ -75,13 +75,14 @@ return `<section><h2>${x.id?'Edit entry':'Add an entry'}</h2><div class="grid">
 <label><span id="wl">Wallet</span><select id="w">${opts(['Cash','Bank'],x.w)}</select></label>
 <label id="cl">Category<select id="c"></select></label>
 <label id="pl">Person’s name<input id="p" list="names" value="${esc(x.p)}"></label>
-<label>Note<input id="n" value="${esc(x.n)}" placeholder="e.g. hotel event"></label></div>
+<label>Note<input id="n" value="${esc(x.n)}" placeholder="e.g. lunch with friends"></label></div>
 <datalist id="names">${[...new Set(S.tx.map(t=>t.p).filter(Boolean))].map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
 <p><button id="add">${x.id?'Save changes':'Add entry'}</button> ${x.id?'<button class="alt" data-act="cancel">Cancel</button>':''}</p><p id="msg" role="status"></p></section>`}
 function fields(){const t=$('t').value,list=t=='income'?INC:t=='expense'?EXP:null;
 $('cl').hidden=!list;if(list)$('c').innerHTML=opts(list,edit&&edit.c);
-subs();$('c').onchange=subs;$('w').innerHTML=opts(t=='expense'?['Cash','Bank','Card']:['Cash','Bank'],edit?edit.w:'Cash');
-$('pl').hidden=!['lend','repay','borrow','payback'].includes(t);$('wl').textContent=t=='transfer'?'From':'Wallet'}
+subs();$('c').onchange=subs;$('w').innerHTML=opts(t=='expense'?['Cash','Bank','Card','Friend']:['Cash','Bank'],edit?edit.w:'Cash');
+$('pl').hidden=!['lend','repay','borrow','payback'].includes(t);$('w').onchange=fields2;$('wl').textContent=t=='transfer'?'From':'Wallet'}
+function fields2(){const t=$('t').value;$('pl').hidden=!(['lend','repay','borrow','payback'].includes(t)||t=='expense'&&$('w').value=='Friend')}
 function submit(){const t=$('t').value,x={id:edit?.id||Date.now(),t,a:+$('a').value,d:$('d').value,w:$('w').value,n:$('n').value.trim()};
 if(!(x.a>0))return alertMsg('Enter an amount above zero.');if(!x.d)return alertMsg('Pick a date.');
 if(t=='income'||t=='expense')x.c=$('c').value;if(!$('sl').hidden)x.s=$('s').value;const job=edit&&edit.job;if(job)x.job=job;
@@ -125,10 +126,10 @@ if(a=='del'&&armed(b)){const left=calc(S.tx.filter(y=>y!=x));if(left.sav<0||left
 if(a=='json')$('box').value=JSON.stringify(S);
 if(a=='csv')$('box').value=['Date,Type,Category,Person,Wallet,Amount,Note',...S.tx.map(t=>[t.d,T[t.t],t.s?t.c+' / '+t.s:t.c,t.p,t.w,t.a,t.n].map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(','))].join('\n');
 if(a=='copy'){$('box').select();navigator.clipboard?.writeText($('box').value).then(()=>(($('box').value[0]=='{')&&(S.backup=day(),save()),alertMsg('Copied.')),()=>alertMsg('Press and hold the text to copy it.'))}
-if(a=='restore'&&armed(b)){try{const d=JSON.parse($('box').value);if(!Array.isArray(d.tx)||!d.tx.every(t=>T[t.t]&&t.a>0&&typeof t.d=='string'&&['Cash','Bank','Card'].includes(t.w)))throw 0;
+if(a=='restore'&&armed(b)){try{const d=JSON.parse($('box').value);if(!Array.isArray(d.tx)||!d.tx.every(t=>T[t.t]&&t.a>0&&typeof t.d=='string'&&['Cash','Bank','Card','Friend'].includes(t.w)))throw 0;
 S={tx:d.tx.map(t=>({...t,id:+t.id,a:+t.a,d:esc(t.d),c:t.c&&esc(t.c),s:t.s&&esc(t.s)})),card:{limit:+d.card?.limit||1e5,bill:+d.card?.bill||0,due:+d.card?.due||0},jobs:(d.jobs||[]).map(j=>({id:+j.id,a:+j.a,d:esc(j.d),place:String(j.place)})),budget:d.budget||{},goal:+d.goal||0};save();render();alertMsg('Backup restored.')}catch(err){alertMsg('That text is not a backup from this app. Paste the whole backup.')}}
 if(a=='demo'){if(S.tx.length){b.textContent='Erase your entries first';return}const d=day();
-S.tx=[['income',25000,'Home'],['income',18000,'Salary'],['income',3500,'Serving'],['expense',4200,'Food'],['expense',1500,'Transport'],['save',5000],['lend',2000,null,'Kasun']].map((v,i)=>({id:i+1,t:v[0],a:v[1],c:v[2],p:v[3],d,w:'Cash',n:'sample'}));S.budget={Food:8000};S.goal=50000;save();location.hash='home'}
+S.tx=[['income',25000,'Home'],['income',18000,'Salary'],['income',3500,'Other income'],['expense',4200,'Food'],['expense',1500,'Transport'],['save',5000],['lend',2000,null,'Kasun']].map((v,i)=>({id:i+1,t:v[0],a:v[1],c:v[2],p:v[3],d,w:'Cash',n:'sample'}));S.budget={Food:8000};S.goal=50000;save();location.hash='home'}
 if(a=='clear'&&armed(b)){S={tx:[],budget:{},goal:0};save();render()}});
 document.addEventListener('input',e=>{if(e.target.id=='q'){q=e.target.value;$('list').innerHTML=rows()}});
 document.addEventListener('change',e=>{const t=e.target;if(t.id=='month'&&t.value){month=t.value;render()}
@@ -153,12 +154,10 @@ ${Object.keys(SUB).filter(c=>inMonth('expense',c)).map(c=>`<details><summary>${c
 <section><h2>Income sources</h2>${pie(INC.filter(c=>c!='Opening balance').map(c=>[c,inMonth('income',c)]))}</section>
 <section><h2>Compared with the month before</h2>${EXP.map(c=>{const a=inMonth('expense',c),b=was(c);return a||b?`<div class="row"><span>${c}</span><span class="${a>b?'out':'in'}">${a>b?'▲':a<b?'▼':'='} ${fmt(Math.abs(a-b))}</span></div>`:''}).join('')||'<p>No data to compare yet.</p>'}</section>`};
 const jobs=()=>S.jobs||[],paid=j=>S.tx.some(x=>x.job==j.id);
-views.serving=()=>`<section><h2>Add a serving job</h2><div class="grid"><label>Date<input type="date" id="jd" value="${day()}"></label><label>Place<input id="jp"></label><label>Pay (Rs.)<input type="number" id="ja"></label></div><p><button data-x="job">Add job</button></p></section>
-<section><h2>Jobs</h2><p>Still to be paid: <b>${fmt(jobs().filter(j=>!paid(j)).reduce((a,j)=>a+j.a,0))}</b></p>${jobs().map(j=>`<div class="row"><span>${esc(j.place)}<br><small>${j.d} · ${fmt(j.a)}</small></span><span>${paid(j)?'✅ Paid':`<button data-x="got" data-id="${j.id}">Got paid</button>`} <button class="alt" data-x="jdel" data-id="${j.id}">Delete</button></span></div>`).join('')}</section>`;
 views.card=()=>{const c=card(),used=-calc().Card,u=due();return `<section><h2>Credit card</h2><p>Used ${fmt(used)} of ${fmt(c.limit)} · ${fmt(c.limit-used)} left</p>${bar(used,c.limit,used>c.limit*.8)}
 ${u?`<p>Bill to pay: <b>${fmt(u.amt)}</b> · due ${u.d}</p><p><button data-x="pay">Pay now</button> <button class="alt" data-x="ics">Add to calendar</button></p>`:'<p>Enter your bill day and due day below.</p>'}</section>
 <section><h2>Card settings</h2><div class="grid"><label>Limit (Rs.)<input type="number" id="kl" value="${c.limit}"></label><label>Bill day (1–31)<input type="number" id="kb" value="${c.bill||''}"></label><label>Due day (1–31)<input type="number" id="kd" value="${c.due||''}"></label></div><p><button data-x="kset">Save card</button></p></section>`};
-Object.entries({home:['🏠','Home'],history:['📜','History'],friends:['🤝','Friends'],plan:['🎯','Budget'],serving:['🍽️','Serving'],card:['💳','Card'],data:['💾','Data']}).forEach(([k,v])=>names[k]=`<b>${v[0]}</b>${v[1]}`);
+Object.entries({home:['🏠','Home'],history:['📜','History'],friends:['🤝','Friends'],plan:['🎯','Budget'],card:['💳','Card'],data:['💾','Data']}).forEach(([k,v])=>names[k]=`<b>${v[0]}</b>${v[1]}`);
 const base=render;let last;render=()=>{base();const h=location.hash,u=due(),v=$('view');
 if(h!=last){v.classList.remove('anim');void v.offsetWidth;v.classList.add('anim');last=h}
 const c=calc();$('stats').insertAdjacentHTML('beforeend',`<div><small>Card used</small><br><b>${fmt(-c.Card)}</b></div>`);
